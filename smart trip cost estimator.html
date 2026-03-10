@@ -1,0 +1,1194 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TRIP.AI — Smart Trip Cost Estimator</title>
+  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;700;900&family=Exo+2:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <style>
+    /* =============================================
+       CSS VARIABLES & THEME
+    ============================================= */
+    :root {
+      --bg-primary:    #030712;
+      --bg-secondary:  #0f172a;
+      --bg-card:       rgba(15, 23, 42, 0.75);
+      --bg-glass:      rgba(255, 255, 255, 0.04);
+      --border:        rgba(99, 179, 237, 0.18);
+      --border-bright: rgba(99, 179, 237, 0.5);
+      --accent-cyan:   #22d3ee;
+      --accent-blue:   #3b82f6;
+      --accent-purple: #a855f7;
+      --accent-pink:   #ec4899;
+      --accent-green:  #10b981;
+      --accent-orange: #f59e0b;
+      --accent-red:    #ef4444;
+      --text-primary:  #f0f9ff;
+      --text-secondary:#94a3b8;
+      --text-muted:    #475569;
+      --glow-cyan:     0 0 24px rgba(34, 211, 238, 0.4);
+      --glow-blue:     0 0 24px rgba(59, 130, 246, 0.4);
+      --shadow-card:   0 24px 60px rgba(0, 0, 0, 0.6);
+      --radius:        18px;
+      --radius-sm:     11px;
+      --transition:    all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    [data-theme="light"] {
+      --bg-primary:    #f0f9ff;
+      --bg-secondary:  #e0f2fe;
+      --bg-card:       rgba(255, 255, 255, 0.85);
+      --bg-glass:      rgba(255, 255, 255, 0.6);
+      --border:        rgba(59, 130, 246, 0.2);
+      --border-bright: rgba(59, 130, 246, 0.5);
+      --text-primary:  #0f172a;
+      --text-secondary:#334155;
+      --text-muted:    #64748b;
+      --glow-cyan:     0 0 20px rgba(34, 211, 238, 0.2);
+      --shadow-card:   0 8px 32px rgba(14, 165, 233, 0.1);
+    }
+
+    /* =============================================
+       RESET & BASE
+    ============================================= */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: 'Exo 2', sans-serif;
+      background: var(--bg-primary);
+      color: var(--text-primary);
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: var(--transition);
+    }
+
+    /* =============================================
+       SHARED BACKGROUND
+    ============================================= */
+    .bg-grid {
+      position: fixed; inset: 0;
+      background-image:
+        linear-gradient(rgba(34,211,238,0.025) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(34,211,238,0.025) 1px, transparent 1px);
+      background-size: 50px 50px;
+      z-index: 0; pointer-events: none;
+    }
+    .bg-orbs { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .orb { position: absolute; border-radius: 50%; filter: blur(90px); opacity: 0.12; animation: floatOrb var(--dur,10s) ease-in-out infinite var(--delay,0s); }
+    .orb-1 { width:500px;height:500px;background:var(--accent-cyan);  top:-200px;left:-150px; --dur:12s;--delay:0s; }
+    .orb-2 { width:400px;height:400px;background:var(--accent-purple);bottom:-150px;right:-100px;--dur:14s;--delay:3s; }
+    .orb-3 { width:280px;height:280px;background:var(--accent-blue);  top:60%;left:60%;       --dur:10s;--delay:6s; }
+    @keyframes floatOrb {
+      0%,100%{transform:translate(0,0) scale(1);}
+      40%{transform:translate(40px,-40px) scale(1.06);}
+      70%{transform:translate(-25px,25px) scale(0.94);}
+    }
+    .stars { position:fixed;inset:0;z-index:0;pointer-events:none; }
+    .star { position:absolute;width:2px;height:2px;background:var(--accent-cyan);border-radius:50%;animation:twinkle var(--dur,3s) ease-in-out infinite var(--delay,0s); }
+    @keyframes twinkle { 0%,100%{opacity:0;transform:scale(0.5);}50%{opacity:0.8;transform:scale(1.2);} }
+    .scan-line { position:fixed;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent-cyan),transparent);z-index:100;pointer-events:none;opacity:0.3;animation:scan 5s linear infinite; }
+    @keyframes scan { 0%{top:-4px;opacity:0;}5%{opacity:0.3;}95%{opacity:0.3;}100%{top:100vh;opacity:0;} }
+
+    /* =============================================
+       PAGES — only one visible at a time
+    ============================================= */
+    .page { display: none; }
+    .page.active { display: block; }
+
+    /* =============================================
+       ░░░  LOGIN PAGE  ░░░
+    ============================================= */
+    #loginPage {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 20px;
+      position: relative;
+      z-index: 1;
+    }
+    #loginPage.active { display: flex; }
+
+    .login-inner {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      animation: pageIn 0.8s cubic-bezier(0.34,1.56,0.64,1) both;
+    }
+    @keyframes pageIn { from{opacity:0;transform:translateY(40px) scale(0.96);}to{opacity:1;transform:translateY(0) scale(1);} }
+
+    /* Logo */
+    .logo-block { display:flex;flex-direction:column;align-items:center;margin-bottom:36px;animation:fadeDown 0.6s ease both 0.1s; }
+    @keyframes fadeDown { from{opacity:0;transform:translateY(-20px);}to{opacity:1;transform:translateY(0);} }
+    .logo-orb {
+      width:72px;height:72px;
+      background:linear-gradient(135deg,var(--accent-cyan),var(--accent-blue));
+      border-radius:22px;
+      display:grid;place-items:center;
+      font-size:36px;
+      box-shadow:var(--glow-cyan),0 8px 32px rgba(34,211,238,0.3);
+      margin-bottom:16px;
+      position:relative;
+      animation:orbPulse 3s ease-in-out infinite;
+    }
+    @keyframes orbPulse {
+      0%,100%{box-shadow:var(--glow-cyan),0 8px 32px rgba(34,211,238,0.3);}
+      50%{box-shadow:0 0 40px rgba(34,211,238,0.7),0 8px 48px rgba(34,211,238,0.5);}
+    }
+    .logo-orb::before {
+      content:'';position:absolute;inset:-6px;border-radius:28px;
+      border:1.5px solid transparent;
+      border-top-color:var(--accent-cyan);
+      border-right-color:rgba(34,211,238,0.3);
+      animation:spin 3s linear infinite;
+    }
+    @keyframes spin { to{transform:rotate(360deg);} }
+    .logo-name {
+      font-family:'Orbitron',sans-serif;font-size:26px;font-weight:900;letter-spacing:6px;
+      background:linear-gradient(135deg,var(--accent-cyan),var(--accent-blue),var(--accent-purple));
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+    }
+    .logo-tagline { font-size:11px;letter-spacing:4px;color:var(--text-muted);text-transform:uppercase;margin-top:4px; }
+
+    /* Login Card */
+    .login-card {
+      width:100%;
+      background:var(--bg-card);
+      border:1px solid var(--border);
+      border-radius:var(--radius);
+      backdrop-filter:blur(24px);
+      box-shadow:var(--shadow-card);
+      overflow:hidden;
+      animation:fadeUp 0.6s ease both 0.2s;
+    }
+    @keyframes fadeUp { from{opacity:0;transform:translateY(30px);}to{opacity:1;transform:translateY(0);} }
+
+    .tabs { display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid var(--border); }
+    .tab-btn {
+      padding:16px;background:transparent;border:none;
+      color:var(--text-muted);
+      font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:2px;text-transform:uppercase;
+      cursor:pointer;transition:var(--transition);position:relative;
+    }
+    .tab-btn::after { content:'';position:absolute;bottom:0;left:20%;right:20%;height:2px;background:var(--accent-cyan);border-radius:99px;transform:scaleX(0);transition:transform 0.3s ease; }
+    .tab-btn.active { color:var(--accent-cyan); }
+    .tab-btn.active::after { transform:scaleX(1); }
+    .tab-btn:hover:not(.active) { color:var(--text-secondary); }
+
+    .login-body { padding:28px 28px 24px; }
+    .l-panel { display:none; }
+    .l-panel.active { display:block;animation:panelIn 0.4s ease both; }
+    @keyframes panelIn { from{opacity:0;transform:translateX(12px);}to{opacity:1;transform:translateX(0);} }
+
+    /* Input styles (shared) */
+    .input-group { margin-bottom:18px; }
+    .input-label { display:flex;align-items:center;gap:7px;font-size:11px;letter-spacing:1.5px;color:var(--text-muted);text-transform:uppercase;margin-bottom:8px; }
+    .input-label span { font-size:14px; }
+    .input-wrap { position:relative; }
+    .input-field {
+      width:100%;padding:14px 46px 14px 16px;
+      background:var(--bg-glass);border:1px solid var(--border);border-radius:var(--radius-sm);
+      color:var(--text-primary);font-family:'Exo 2',sans-serif;font-size:14px;font-weight:500;
+      outline:none;transition:var(--transition);
+    }
+    .input-field::placeholder { color:var(--text-muted); }
+    .input-field:focus { border-color:var(--accent-cyan);box-shadow:0 0 0 3px rgba(34,211,238,0.1);background:rgba(34,211,238,0.03); }
+    .input-field.error { border-color:var(--accent-red);box-shadow:0 0 0 3px rgba(239,68,68,0.1); }
+    .input-icon { position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:16px;pointer-events:none;color:var(--text-muted);transition:var(--transition); }
+    .input-field:focus + .input-icon { color:var(--accent-cyan); }
+    .toggle-pw { position:absolute;right:14px;top:50%;transform:translateY(-50%);font-size:16px;cursor:pointer;color:var(--text-muted);transition:var(--transition);background:none;border:none;padding:0; }
+    .toggle-pw:hover { color:var(--accent-cyan); }
+    .field-error { font-size:11px;color:var(--accent-red);margin-top:5px;padding-left:2px;display:none;letter-spacing:0.5px; }
+    .field-error.show { display:block;animation:errShake 0.3s ease; }
+    @keyframes errShake { 0%,100%{transform:translateX(0);}25%{transform:translateX(-4px);}75%{transform:translateX(4px);} }
+
+    .row-flex { display:flex;align-items:center;justify-content:space-between;margin-bottom:22px; }
+    .checkbox-wrap { display:flex;align-items:center;gap:8px;cursor:pointer; }
+    .checkbox-wrap input[type="checkbox"] { display:none; }
+    .checkbox-custom { width:16px;height:16px;border:1.5px solid var(--border-bright);border-radius:4px;display:grid;place-items:center;transition:var(--transition);flex-shrink:0; }
+    .checkbox-wrap input:checked + .checkbox-custom { background:var(--accent-cyan);border-color:var(--accent-cyan); }
+    .checkbox-wrap input:checked + .checkbox-custom::after { content:'✓';color:#000;font-size:10px;font-weight:900; }
+    .checkbox-label { font-size:12px;color:var(--text-muted); }
+    .forgot-link { font-size:12px;color:var(--accent-cyan);text-decoration:none;letter-spacing:0.5px;transition:var(--transition); }
+    .forgot-link:hover { color:var(--accent-blue); }
+
+    .btn-submit {
+      width:100%;padding:16px;
+      background:linear-gradient(135deg,var(--accent-cyan),var(--accent-blue));
+      border:none;border-radius:var(--radius-sm);
+      color:#fff;font-family:'Orbitron',sans-serif;font-size:12px;font-weight:700;letter-spacing:3px;
+      cursor:pointer;transition:var(--transition);position:relative;overflow:hidden;
+      box-shadow:0 4px 24px rgba(34,211,238,0.3);margin-bottom:20px;
+    }
+    .btn-submit::before { content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.18),transparent);opacity:0;transition:var(--transition); }
+    .btn-submit:hover { transform:translateY(-2px);box-shadow:0 8px 32px rgba(34,211,238,0.5); }
+    .btn-submit:hover::before { opacity:1; }
+    .btn-submit:active { transform:translateY(0); }
+    .btn-submit:disabled { opacity:0.5;cursor:not-allowed;transform:none; }
+    .btn-submit .spinner { display:none;width:16px;height:16px;border:2px solid rgba(255,255,255,0.3);border-top-color:#fff;border-radius:50%;animation:spin 0.7s linear infinite;margin:0 auto; }
+    .btn-submit.loading .btn-text { display:none; }
+    .btn-submit.loading .spinner { display:block; }
+
+    .or-divider { display:flex;align-items:center;gap:12px;margin-bottom:18px; }
+    .or-line { flex:1;height:1px;background:var(--border); }
+    .or-text { font-size:11px;color:var(--text-muted);letter-spacing:2px;text-transform:uppercase;white-space:nowrap; }
+
+    .social-row { display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:20px; }
+    .social-btn {
+      padding:12px 10px;background:var(--bg-glass);border:1px solid var(--border);border-radius:var(--radius-sm);
+      color:var(--text-secondary);font-family:'Exo 2',sans-serif;font-size:12px;font-weight:600;
+      cursor:pointer;transition:var(--transition);display:flex;align-items:center;justify-content:center;gap:8px;
+    }
+    .social-btn:hover { border-color:var(--border-bright);background:rgba(34,211,238,0.05);transform:translateY(-2px); }
+    .s-icon { font-size:16px; }
+
+    .footer-text { text-align:center;font-size:12px;color:var(--text-muted); }
+    .footer-link { color:var(--accent-cyan);cursor:pointer;font-weight:600;transition:var(--transition);text-decoration:none; }
+    .footer-link:hover { color:var(--accent-blue); }
+
+    .strength-wrap { margin-top:8px;display:none; }
+    .strength-wrap.show { display:block; }
+    .strength-track { height:3px;background:var(--bg-glass);border-radius:99px;overflow:hidden;margin-bottom:4px; }
+    .strength-bar { height:100%;border-radius:99px;transition:width 0.4s ease,background 0.4s ease;width:0%; }
+    .strength-label { font-size:10px;letter-spacing:1px;color:var(--text-muted); }
+
+    .terms-text { font-size:11px;color:var(--text-muted);text-align:center;line-height:1.7;margin-top:-4px;margin-bottom:18px; }
+    .terms-text a { color:var(--accent-cyan);text-decoration:none; }
+
+    /* Success overlay */
+    .success-overlay {
+      position:fixed;inset:0;background:rgba(3,7,18,0.95);z-index:200;
+      display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;
+      backdrop-filter:blur(20px);
+    }
+    .success-overlay.show { display:flex;animation:fadeInFull 0.4s ease; }
+    @keyframes fadeInFull { from{opacity:0;}to{opacity:1;} }
+    .success-icon { width:90px;height:90px;background:linear-gradient(135deg,var(--accent-green),var(--accent-cyan));border-radius:28px;display:grid;place-items:center;font-size:44px;box-shadow:0 0 40px rgba(16,185,129,0.5);animation:successPop 0.6s cubic-bezier(0.34,1.56,0.64,1) both 0.2s; }
+    @keyframes successPop { from{transform:scale(0);opacity:0;}to{transform:scale(1);opacity:1;} }
+    .success-title { font-family:'Orbitron',sans-serif;font-size:22px;font-weight:900;background:linear-gradient(135deg,var(--accent-green),var(--accent-cyan));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;letter-spacing:3px; }
+    .success-sub { font-size:14px;color:var(--text-secondary);letter-spacing:1px; }
+    .success-redirect { font-size:12px;color:var(--text-muted);letter-spacing:2px;text-transform:uppercase; }
+    .redirect-bar { width:200px;height:3px;background:var(--bg-glass);border-radius:99px;overflow:hidden; }
+    .redirect-fill { height:100%;background:linear-gradient(90deg,var(--accent-cyan),var(--accent-green));border-radius:99px;width:0%;transition:width 2.8s linear; }
+
+    /* =============================================
+       ░░░  DASHBOARD PAGE  ░░░
+    ============================================= */
+    #dashPage { position: relative; z-index: 1; }
+    #dashPage.active { display: block; }
+
+    .app-wrapper {
+      max-width:480px;margin:0 auto;
+      padding:20px 16px 100px;
+      min-height:100vh;
+    }
+
+    /* Header */
+    .header { display:flex;align-items:center;justify-content:space-between;padding:20px 0 24px; }
+    .header-logo { display:flex;align-items:center;gap:10px; }
+    .logo-icon { width:40px;height:40px;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-blue));border-radius:12px;display:grid;place-items:center;font-size:20px;box-shadow:var(--glow-cyan); }
+    .logo-text { font-family:'Orbitron',sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;line-height:1.2; }
+    .logo-sub { font-size:9px;color:var(--text-muted);font-family:'Exo 2',sans-serif;-webkit-text-fill-color:var(--text-muted);letter-spacing:3px; }
+    .header-actions { display:flex;gap:10px;align-items:center; }
+    .btn-icon { width:38px;height:38px;background:var(--bg-glass);border:1px solid var(--border);border-radius:10px;display:grid;place-items:center;cursor:pointer;transition:var(--transition);font-size:16px;backdrop-filter:blur(10px); }
+    .btn-icon:hover { border-color:var(--accent-cyan);box-shadow:var(--glow-cyan);transform:translateY(-2px); }
+
+    /* User badge in header */
+    .user-badge {
+      display:flex;align-items:center;gap:8px;
+      background:var(--bg-glass);border:1px solid var(--border);
+      border-radius:99px;padding:5px 12px 5px 5px;
+      backdrop-filter:blur(10px);
+    }
+    .user-avatar { width:28px;height:28px;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-purple));border-radius:50%;display:grid;place-items:center;font-size:14px; }
+    .user-name { font-size:12px;font-weight:600;color:var(--text-secondary); }
+
+    /* Route Banner */
+    .route-banner { background:linear-gradient(135deg,rgba(34,211,238,0.1),rgba(59,130,246,0.1));border:1px solid var(--border-bright);border-radius:var(--radius);padding:16px 20px;margin-bottom:20px;display:flex;align-items:center;justify-content:center;gap:12px;backdrop-filter:blur(16px);min-height:60px;box-shadow:var(--shadow-card);transition:var(--transition); }
+    .route-city { font-family:'Orbitron',sans-serif;font-size:13px;font-weight:600;color:var(--accent-cyan);text-align:center;letter-spacing:1px; }
+    .route-empty { color:var(--text-muted);font-size:13px; }
+    .route-arrow { font-size:18px;color:var(--accent-blue);animation:pulse-arrow 2s ease-in-out infinite;flex-shrink:0; }
+    @keyframes pulse-arrow { 0%,100%{transform:translateX(0);opacity:1;}50%{transform:translateX(4px);opacity:0.6;} }
+    .route-dot { width:8px;height:8px;border-radius:50%;background:var(--accent-cyan);box-shadow:var(--glow-cyan);flex-shrink:0;animation:blink-dot 2s ease-in-out infinite; }
+    @keyframes blink-dot { 0%,100%{opacity:1;transform:scale(1);}50%{opacity:0.4;transform:scale(0.7);} }
+
+    /* Section title */
+    .section-title { font-family:'Orbitron',sans-serif;font-size:10px;letter-spacing:3px;color:var(--text-muted);text-transform:uppercase;margin-bottom:12px;padding-left:4px; }
+
+    /* Card */
+    .card { background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);backdrop-filter:blur(16px);box-shadow:var(--shadow-card);margin-bottom:16px;overflow:hidden;transition:var(--transition); }
+    .card:hover { border-color:var(--border-bright);box-shadow:var(--glow-cyan),var(--shadow-card); }
+    .card-body { padding:20px; }
+
+    /* Trip form inputs */
+    .trip-input-group { margin-bottom:14px; }
+    .trip-label { display:block;font-size:11px;letter-spacing:1.5px;color:var(--text-muted);text-transform:uppercase;margin-bottom:6px;padding-left:2px; }
+    .trip-field { width:100%;padding:12px 16px;background:rgba(255,255,255,0.04);border:1px solid var(--border);border-radius:var(--radius-sm);color:var(--text-primary);font-family:'Exo 2',sans-serif;font-size:14px;font-weight:500;outline:none;transition:var(--transition); }
+    .trip-field::placeholder { color:var(--text-muted); }
+    .trip-field:focus { border-color:var(--accent-cyan);box-shadow:0 0 0 3px rgba(34,211,238,0.1),var(--glow-cyan);background:rgba(34,211,238,0.04); }
+    [data-theme="light"] .trip-field { background:rgba(255,255,255,0.7);border-color:rgba(59,130,246,0.3); }
+    .input-row { display:grid;grid-template-columns:1fr 1fr;gap:12px; }
+
+    /* Transport */
+    .transport-grid { display:grid;grid-template-columns:repeat(3,1fr);gap:10px; }
+    .transport-btn { position:relative;padding:16px 8px;background:var(--bg-glass);border:2px solid var(--border);border-radius:var(--radius-sm);cursor:pointer;transition:var(--transition);text-align:center;display:flex;flex-direction:column;align-items:center;gap:6px;backdrop-filter:blur(10px); }
+    .transport-btn:hover { border-color:var(--accent-cyan);transform:translateY(-3px);box-shadow:var(--glow-cyan); }
+    .transport-btn.active { border-color:var(--accent-cyan);background:linear-gradient(135deg,rgba(34,211,238,0.15),rgba(59,130,246,0.1));box-shadow:var(--glow-cyan); }
+    .transport-btn.active .t-icon { text-shadow:0 0 12px var(--accent-cyan); }
+    .t-icon { font-size:28px;transition:var(--transition); }
+    .t-name { font-size:11px;font-weight:600;letter-spacing:1px;color:var(--text-secondary);text-transform:uppercase; }
+    .t-mileage { font-size:10px;color:var(--text-muted);font-family:'Orbitron',sans-serif; }
+    .transport-btn.active .t-name { color:var(--accent-cyan); }
+    .active-pip { position:absolute;top:8px;right:8px;width:6px;height:6px;border-radius:50%;background:var(--accent-cyan);box-shadow:var(--glow-cyan);display:none; }
+    .transport-btn.active .active-pip { display:block; }
+
+    /* Estimate button */
+    .btn-estimate { width:100%;padding:18px;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-blue));border:none;border-radius:var(--radius);color:#fff;font-family:'Orbitron',sans-serif;font-size:13px;font-weight:700;letter-spacing:3px;cursor:pointer;transition:var(--transition);position:relative;overflow:hidden;margin-bottom:16px;box-shadow:0 4px 24px rgba(34,211,238,0.3); }
+    .btn-estimate::before { content:'';position:absolute;inset:0;background:linear-gradient(135deg,rgba(255,255,255,0.2),transparent);opacity:0;transition:var(--transition); }
+    .btn-estimate:hover { transform:translateY(-3px);box-shadow:0 8px 32px rgba(34,211,238,0.5); }
+    .btn-estimate:hover::before { opacity:1; }
+    .btn-estimate:active { transform:translateY(0); }
+    .btn-estimate:disabled { opacity:0.5;cursor:not-allowed;transform:none; }
+
+    /* Progress bar */
+    .progress-wrap { display:none;margin-bottom:16px; }
+    .progress-wrap.visible { display:block; }
+    .progress-label { font-size:11px;letter-spacing:2px;color:var(--text-muted);margin-bottom:6px; }
+    .progress-track { height:4px;background:var(--bg-glass);border-radius:99px;overflow:hidden;border:1px solid var(--border); }
+    .progress-bar { height:100%;width:0%;background:linear-gradient(90deg,var(--accent-cyan),var(--accent-blue),var(--accent-purple));border-radius:99px;transition:width 0.5s ease;box-shadow:0 0 8px rgba(34,211,238,0.6); }
+
+    /* Results */
+    .results-section { display:none; }
+    .results-section.visible { display:block;animation:fadeInUp 0.5s ease; }
+    @keyframes fadeInUp { from{opacity:0;transform:translateY(20px);}to{opacity:1;transform:translateY(0);} }
+
+    .cost-grid { display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px; }
+    .cost-card { background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:18px 16px;backdrop-filter:blur(16px);transition:var(--transition);position:relative;overflow:hidden; }
+    .cost-card::after { content:'';position:absolute;bottom:0;left:0;right:0;height:2px; }
+    .cost-card.fuel::after { background:linear-gradient(90deg,var(--accent-cyan),transparent); }
+    .cost-card.food::after { background:linear-gradient(90deg,var(--accent-green),transparent); }
+    .cost-card.hotel::after { background:linear-gradient(90deg,var(--accent-purple),transparent); }
+    .cost-card:hover { transform:translateY(-4px);border-color:var(--border-bright); }
+    .cost-card-icon { font-size:22px;margin-bottom:10px; }
+    .cost-card-label { font-size:10px;letter-spacing:2px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px; }
+    .cost-card-amount { font-family:'Orbitron',sans-serif;font-size:18px;font-weight:700; }
+    .cost-card.fuel .cost-card-amount { color:var(--accent-cyan); }
+    .cost-card.food .cost-card-amount { color:var(--accent-green); }
+    .cost-card.hotel .cost-card-amount { color:var(--accent-purple); }
+
+    .total-card { background:linear-gradient(135deg,rgba(34,211,238,0.1),rgba(168,85,247,0.1));border:1px solid var(--border-bright);border-radius:var(--radius);padding:24px;backdrop-filter:blur(16px);margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;box-shadow:var(--glow-cyan),var(--shadow-card); }
+    .total-label { font-size:11px;letter-spacing:3px;color:var(--text-muted);text-transform:uppercase;margin-bottom:4px; }
+    .total-amount { font-family:'Orbitron',sans-serif;font-size:28px;font-weight:900;background:linear-gradient(135deg,var(--accent-cyan),var(--accent-purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text; }
+    .total-right { font-size:40px; }
+
+    /* AI Suggestion */
+    .ai-suggestion { border-radius:var(--radius);padding:20px;backdrop-filter:blur(16px);margin-bottom:16px;display:flex;gap:14px;align-items:flex-start;border:1px solid;transition:var(--transition); }
+    .ai-suggestion.budget  { background:rgba(16,185,129,0.08);border-color:rgba(16,185,129,0.3); }
+    .ai-suggestion.moderate{ background:rgba(245,158,11,0.08);border-color:rgba(245,158,11,0.3); }
+    .ai-suggestion.luxury  { background:rgba(168,85,247,0.08);border-color:rgba(168,85,247,0.3); }
+    .ai-icon { font-size:28px;flex-shrink:0; }
+    .ai-badge { display:inline-block;padding:2px 10px;border-radius:99px;font-size:10px;font-weight:700;letter-spacing:2px;text-transform:uppercase;margin-bottom:6px; }
+    .budget  .ai-badge { background:rgba(16,185,129,0.2);color:var(--accent-green); }
+    .moderate.ai-badge,.moderate .ai-badge { background:rgba(245,158,11,0.2);color:var(--accent-orange); }
+    .luxury  .ai-badge { background:rgba(168,85,247,0.2);color:var(--accent-purple); }
+    .ai-text { font-size:13px;line-height:1.6;color:var(--text-secondary); }
+
+    /* Chart */
+    .chart-wrap { background:var(--bg-card);border:1px solid var(--border);border-radius:var(--radius);padding:20px;backdrop-filter:blur(16px);margin-bottom:16px;box-shadow:var(--shadow-card); }
+    .chart-title { font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:2px;color:var(--text-muted);text-transform:uppercase;margin-bottom:16px;text-align:center; }
+    .chart-container { display:flex;align-items:center;gap:20px; }
+    .chart-legend { flex:1;display:flex;flex-direction:column;gap:10px; }
+    .legend-item { display:flex;align-items:center;gap:10px; }
+    .legend-dot { width:10px;height:10px;border-radius:3px;flex-shrink:0; }
+    .legend-name { font-size:11px;color:var(--text-muted);letter-spacing:1px;text-transform:uppercase; }
+    .legend-pct { font-family:'Orbitron',sans-serif;font-size:13px;font-weight:700; }
+
+    /* History */
+    .history-empty { text-align:center;padding:24px;color:var(--text-muted);font-size:13px; }
+    .history-item { background:var(--bg-glass);border:1px solid var(--border);border-radius:var(--radius-sm);padding:14px 16px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:var(--transition); }
+    .history-item:hover { border-color:var(--border-bright);background:rgba(34,211,238,0.05); }
+    .history-route { font-size:13px;font-weight:600;color:var(--text-primary); }
+    .history-meta { font-size:11px;color:var(--text-muted);margin-top:2px; }
+    .history-cost { font-family:'Orbitron',sans-serif;font-size:14px;font-weight:700;color:var(--accent-cyan); }
+    .history-clear { width:100%;padding:10px;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3);border-radius:var(--radius-sm);color:#ef4444;font-family:'Exo 2',sans-serif;font-size:12px;letter-spacing:1px;cursor:pointer;margin-top:4px;transition:var(--transition); }
+    .history-clear:hover { background:rgba(239,68,68,0.2); }
+
+    /* Logout btn */
+    .btn-logout { width:100%;padding:13px;background:rgba(239,68,68,0.08);border:1px solid rgba(239,68,68,0.3);border-radius:var(--radius-sm);color:#ef4444;font-family:'Orbitron',sans-serif;font-size:11px;letter-spacing:2px;cursor:pointer;transition:var(--transition);margin-bottom:16px; }
+    .btn-logout:hover { background:rgba(239,68,68,0.18);transform:translateY(-2px); }
+
+    /* Toast */
+    .toast { position:fixed;bottom:30px;left:50%;transform:translateX(-50%) translateY(100px);background:var(--bg-card);border:1px solid var(--border-bright);border-radius:99px;padding:12px 24px;font-size:13px;font-weight:500;backdrop-filter:blur(20px);box-shadow:var(--shadow-card),var(--glow-cyan);z-index:1000;transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1);white-space:nowrap; }
+    .toast.show { transform:translateX(-50%) translateY(0); }
+
+    .hidden { display:none !important; }
+    ::-webkit-scrollbar { width:4px; }
+    ::-webkit-scrollbar-thumb { background:var(--border);border-radius:99px; }
+    ::-webkit-scrollbar-thumb:hover { background:var(--accent-cyan); }
+  </style>
+</head>
+<body>
+
+  <!-- Shared backgrounds -->
+  <div class="bg-grid"></div>
+  <div class="bg-orbs">
+    <div class="orb orb-1"></div>
+    <div class="orb orb-2"></div>
+    <div class="orb orb-3"></div>
+  </div>
+  <div class="stars" id="starsContainer"></div>
+  <div class="scan-line"></div>
+
+  <!-- Toast -->
+  <div class="toast" id="toast"></div>
+
+  <!-- ============================================================
+       SUCCESS / TRANSITION OVERLAY
+  ============================================================ -->
+  <div class="success-overlay" id="successOverlay">
+    <div class="success-icon">🚀</div>
+    <div class="success-title">LAUNCHED!</div>
+    <div class="success-sub" id="successSub">Welcome aboard, Traveler</div>
+    <div class="success-redirect">Loading your dashboard...</div>
+    <div class="redirect-bar"><div class="redirect-fill" id="redirectFill"></div></div>
+  </div>
+
+  <!-- ============================================================
+       PAGE 1 — LOGIN
+  ============================================================ -->
+  <div class="page active" id="loginPage">
+    <div class="login-inner">
+
+      <!-- Logo -->
+      <div class="logo-block">
+        <div class="logo-orb">🛸</div>
+        <div class="logo-name">TRIP.AI</div>
+        <div class="logo-tagline">Smart Trip Cost Estimator</div>
+      </div>
+
+      <!-- Card -->
+      <div class="login-card">
+        <div class="tabs">
+          <button class="tab-btn active" id="loginTab" onclick="switchAuthTab('login')">Sign In</button>
+          <button class="tab-btn" id="signupTab" onclick="switchAuthTab('signup')">Create Account</button>
+        </div>
+        <div class="login-body">
+
+          <!-- SIGN IN -->
+          <div class="l-panel active" id="loginPanel">
+            <div class="input-group">
+              <label class="input-label"><span>✉️</span> Email Address</label>
+              <div class="input-wrap">
+                <input class="input-field" id="loginEmail" type="email" placeholder="pilot@tripdeck.ai" autocomplete="email" />
+                <span class="input-icon">@</span>
+              </div>
+              <div class="field-error" id="loginEmailErr">Please enter a valid email address.</div>
+            </div>
+            <div class="input-group">
+              <label class="input-label"><span>🔒</span> Password</label>
+              <div class="input-wrap">
+                <input class="input-field" id="loginPassword" type="password" placeholder="••••••••••" autocomplete="current-password" />
+                <button class="toggle-pw" type="button" onclick="togglePw('loginPassword',this)">👁️</button>
+              </div>
+              <div class="field-error" id="loginPasswordErr">Password cannot be empty.</div>
+            </div>
+            <div class="row-flex">
+              <label class="checkbox-wrap">
+                <input type="checkbox" id="rememberMe" />
+                <div class="checkbox-custom"></div>
+                <span class="checkbox-label">Remember me</span>
+              </label>
+              <a href="#" class="forgot-link" onclick="handleForgot(event)">Forgot password?</a>
+            </div>
+            <button class="btn-submit" id="loginBtn" onclick="handleLogin()">
+              <span class="btn-text">⚡ LAUNCH MISSION</span>
+              <div class="spinner"></div>
+            </button>
+            <div class="or-divider"><div class="or-line"></div><div class="or-text">or continue with</div><div class="or-line"></div></div>
+            <div class="social-row">
+              <button class="social-btn" onclick="socialLogin('Google')"><span class="s-icon">🌐</span> Google</button>
+              <button class="social-btn" onclick="socialLogin('GitHub')"><span class="s-icon">🐙</span> GitHub</button>
+            </div>
+            <div class="footer-text">No account? <a class="footer-link" onclick="switchAuthTab('signup')">Create one →</a></div>
+          </div>
+
+          <!-- SIGN UP -->
+          <div class="l-panel" id="signupPanel">
+            <div class="input-group">
+              <label class="input-label"><span>🧑‍✈️</span> Full Name</label>
+              <div class="input-wrap">
+                <input class="input-field" id="signupName" type="text" placeholder="Your name" autocomplete="name" />
+                <span class="input-icon">✦</span>
+              </div>
+              <div class="field-error" id="signupNameErr">Name must be at least 2 characters.</div>
+            </div>
+            <div class="input-group">
+              <label class="input-label"><span>✉️</span> Email Address</label>
+              <div class="input-wrap">
+                <input class="input-field" id="signupEmail" type="email" placeholder="pilot@tripdeck.ai" autocomplete="email" />
+                <span class="input-icon">@</span>
+              </div>
+              <div class="field-error" id="signupEmailErr">Please enter a valid email address.</div>
+            </div>
+            <div class="input-group">
+              <label class="input-label"><span>🔒</span> Password</label>
+              <div class="input-wrap">
+                <input class="input-field" id="signupPassword" type="password" placeholder="Min 8 characters" autocomplete="new-password" oninput="checkStrength(this.value)" />
+                <button class="toggle-pw" type="button" onclick="togglePw('signupPassword',this)">👁️</button>
+              </div>
+              <div class="strength-wrap" id="strengthWrap">
+                <div class="strength-track"><div class="strength-bar" id="strengthBar"></div></div>
+                <div class="strength-label" id="strengthLabel">Strength: —</div>
+              </div>
+              <div class="field-error" id="signupPasswordErr">Password must be at least 8 characters.</div>
+            </div>
+            <div class="input-group">
+              <label class="input-label"><span>🔑</span> Confirm Password</label>
+              <div class="input-wrap">
+                <input class="input-field" id="signupConfirm" type="password" placeholder="Re-enter password" autocomplete="new-password" />
+                <button class="toggle-pw" type="button" onclick="togglePw('signupConfirm',this)">👁️</button>
+              </div>
+              <div class="field-error" id="signupConfirmErr">Passwords do not match.</div>
+            </div>
+            <div class="terms-text">By creating an account you agree to our <a href="#">Terms</a> and <a href="#">Privacy Policy</a>.</div>
+            <button class="btn-submit" id="signupBtn" onclick="handleSignup()">
+              <span class="btn-text">🚀 CREATE ACCOUNT</span>
+              <div class="spinner"></div>
+            </button>
+            <div class="or-divider"><div class="or-line"></div><div class="or-text">or continue with</div><div class="or-line"></div></div>
+            <div class="social-row">
+              <button class="social-btn" onclick="socialLogin('Google')"><span class="s-icon">🌐</span> Google</button>
+              <button class="social-btn" onclick="socialLogin('GitHub')"><span class="s-icon">🐙</span> GitHub</button>
+            </div>
+            <div class="footer-text">Already have an account? <a class="footer-link" onclick="switchAuthTab('login')">Sign in →</a></div>
+          </div>
+
+        </div>
+      </div><!-- end login-card -->
+    </div><!-- end login-inner -->
+  </div><!-- end loginPage -->
+
+  <!-- ============================================================
+       PAGE 2 — DASHBOARD
+  ============================================================ -->
+  <div class="page" id="dashPage">
+    <div class="app-wrapper">
+
+      <!-- Header -->
+      <div class="header">
+        <div class="header-logo">
+          <div class="logo-icon">🛸</div>
+          <div>
+            <div class="logo-text">TRIP.AI</div>
+            <div class="logo-sub">COST ESTIMATOR</div>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="user-badge">
+            <div class="user-avatar">👤</div>
+            <div class="user-name" id="userNameBadge">Traveler</div>
+          </div>
+          <button class="btn-icon" id="themeToggle" title="Toggle theme">🌙</button>
+          <button class="btn-icon" id="historyToggle" title="Trip History">📋</button>
+        </div>
+      </div>
+
+      <!-- Route Banner -->
+      <div class="route-banner" id="routeBanner">
+        <span class="route-empty" id="routeEmpty">Enter source & destination to see route</span>
+        <span class="route-city hidden" id="routeSource"></span>
+        <span class="route-arrow hidden" id="routeArrow">→</span>
+        <span class="route-dot hidden" id="routeDot"></span>
+        <span class="route-city hidden" id="routeDest"></span>
+      </div>
+
+      <!-- Trip Form -->
+      <div class="section-title">📍 Trip Details</div>
+      <div class="card">
+        <div class="card-body">
+          <div class="input-row">
+            <div class="trip-input-group">
+              <label class="trip-label">🏙 Source City</label>
+              <input class="trip-field" id="sourceCity" type="text" placeholder="e.g. Mumbai" />
+            </div>
+            <div class="trip-input-group">
+              <label class="trip-label">🎯 Destination</label>
+              <input class="trip-field" id="destCity" type="text" placeholder="e.g. Goa" />
+            </div>
+          </div>
+          <div class="trip-input-group">
+            <label class="trip-label">📏 Distance (km)</label>
+            <input class="trip-field" id="distance" type="number" placeholder="e.g. 600" min="0" />
+          </div>
+          <div class="input-row">
+            <div class="trip-input-group">
+              <label class="trip-label">⛽ Fuel ₹/liter</label>
+              <input class="trip-field" id="fuelPrice" type="number" placeholder="e.g. 95" min="0" value="95" />
+            </div>
+            <div class="trip-input-group">
+              <label class="trip-label">🍜 Food ₹/day</label>
+              <input class="trip-field" id="foodCost" type="number" placeholder="e.g. 500" min="0" value="500" />
+            </div>
+          </div>
+          <div class="input-row">
+            <div class="trip-input-group">
+              <label class="trip-label">📅 Travel Days</label>
+              <input class="trip-field" id="travelDays" type="number" placeholder="e.g. 3" min="1" value="3" />
+            </div>
+            <div class="trip-input-group">
+              <label class="trip-label">🏨 Hotel ₹/night</label>
+              <input class="trip-field" id="hotelCost" type="number" placeholder="e.g. 1500" min="0" value="1500" />
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Transport -->
+      <div class="section-title">🚗 Transport Mode</div>
+      <div class="card">
+        <div class="card-body">
+          <div class="transport-grid" id="transportGrid">
+            <button class="transport-btn active" data-mode="car" data-mileage="15" aria-pressed="true">
+              <div class="active-pip"></div>
+              <div class="t-icon">🚗</div>
+              <div class="t-name">Car</div>
+              <div class="t-mileage">15 km/L</div>
+            </button>
+            <button class="transport-btn" data-mode="bike" data-mileage="40" aria-pressed="false">
+              <div class="active-pip"></div>
+              <div class="t-icon">🏍️</div>
+              <div class="t-name">Bike</div>
+              <div class="t-mileage">40 km/L</div>
+            </button>
+            <button class="transport-btn" data-mode="bus" data-mileage="8" aria-pressed="false">
+              <div class="active-pip"></div>
+              <div class="t-icon">🚌</div>
+              <div class="t-name">Bus</div>
+              <div class="t-mileage">8 km/L</div>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Estimate Button -->
+      <button class="btn-estimate" id="estimateBtn" onclick="handleEstimate()">
+        ⚡ ESTIMATE TRIP COST
+      </button>
+
+      <!-- Progress Bar -->
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-label">CALCULATING...</div>
+        <div class="progress-track"><div class="progress-bar" id="progressBar"></div></div>
+      </div>
+
+      <!-- Results -->
+      <div class="results-section" id="resultsSection">
+
+        <div class="section-title">💰 Cost Breakdown</div>
+        <div class="cost-grid">
+          <div class="cost-card fuel">
+            <div class="cost-card-icon">⛽</div>
+            <div class="cost-card-label">Fuel Cost</div>
+            <div class="cost-card-amount" id="fuelResult">₹0</div>
+          </div>
+          <div class="cost-card food">
+            <div class="cost-card-icon">🍽️</div>
+            <div class="cost-card-label">Food Cost</div>
+            <div class="cost-card-amount" id="foodResult">₹0</div>
+          </div>
+          <div class="cost-card hotel" style="grid-column:1/-1;">
+            <div class="cost-card-icon">🏨</div>
+            <div class="cost-card-label">Accommodation Cost</div>
+            <div class="cost-card-amount" id="hotelResult">₹0</div>
+          </div>
+        </div>
+
+        <div class="total-card">
+          <div>
+            <div class="total-label">Total Trip Cost</div>
+            <div class="total-amount" id="totalResult">₹0</div>
+          </div>
+          <div class="total-right">🌏</div>
+        </div>
+
+        <button class="btn-estimate" id="saveBtn"
+          style="background:linear-gradient(135deg,#10b981,#3b82f6);box-shadow:0 4px 24px rgba(16,185,129,0.3);"
+          onclick="saveTrip()">
+          💾 SAVE TO HISTORY
+        </button>
+
+        <div class="section-title">🤖 AI Travel Advisor</div>
+        <div class="ai-suggestion" id="aiSuggestion">
+          <div class="ai-icon" id="aiIcon">🤖</div>
+          <div class="ai-content">
+            <div class="ai-badge" id="aiBadge">—</div>
+            <div class="ai-text" id="aiText">Analyzing your trip...</div>
+          </div>
+        </div>
+
+        <div class="section-title">📊 Expense Chart</div>
+        <div class="chart-wrap">
+          <div class="chart-title">COST DISTRIBUTION</div>
+          <div class="chart-container">
+            <canvas id="pieChart" width="140" height="140"></canvas>
+            <div class="chart-legend" id="chartLegend"></div>
+          </div>
+        </div>
+
+      </div><!-- end resultsSection -->
+
+      <!-- Trip History -->
+      <div id="historySection" style="display:none;">
+        <div class="section-title">📋 Saved Trips</div>
+        <div class="card">
+          <div class="card-body">
+            <div id="historyList"><div class="history-empty">No saved trips yet.</div></div>
+            <button class="history-clear hidden" id="clearHistoryBtn" onclick="clearHistory()">🗑 Clear All History</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Logout -->
+      <button class="btn-logout" onclick="handleLogout()">⏻ SIGN OUT</button>
+
+    </div>
+  </div><!-- end dashPage -->
+
+  <!-- ============================================================
+       JAVASCRIPT
+  ============================================================ -->
+  <script>
+    /* =============================================
+       STAR PARTICLES
+    ============================================= */
+    (function() {
+      const c = document.getElementById('starsContainer');
+      for (let i = 0; i < 60; i++) {
+        const s = document.createElement('div');
+        s.className = 'star';
+        s.style.cssText = `left:${Math.random()*100}%;top:${Math.random()*100}%;--dur:${2+Math.random()*4}s;--delay:${Math.random()*4}s;opacity:0;`;
+        c.appendChild(s);
+      }
+    })();
+
+    /* =============================================
+       APP STATE
+    ============================================= */
+    let currentUser   = null;      // logged-in user name
+    let selectedMileage = 15;      // car default
+    let lastResults   = null;
+    let tripHistory   = JSON.parse(localStorage.getItem('tripHistory') || '[]');
+
+    /* =============================================
+       PAGE SWITCHER
+    ============================================= */
+    function showPage(id) {
+      document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+      document.getElementById(id).classList.add('active');
+      window.scrollTo(0, 0);
+    }
+
+    /* =============================================
+       AUTH TAB SWITCHER
+    ============================================= */
+    function switchAuthTab(tab) {
+      document.getElementById('loginTab').classList.toggle('active', tab === 'login');
+      document.getElementById('signupTab').classList.toggle('active', tab === 'signup');
+      document.getElementById('loginPanel').classList.toggle('active', tab === 'login');
+      document.getElementById('signupPanel').classList.toggle('active', tab === 'signup');
+      document.querySelectorAll('.field-error').forEach(e => e.classList.remove('show'));
+      document.querySelectorAll('.input-field').forEach(f => f.classList.remove('error'));
+    }
+
+    /* =============================================
+       PASSWORD VISIBILITY
+    ============================================= */
+    function togglePw(id, btn) {
+      const f = document.getElementById(id);
+      f.type = f.type === 'password' ? 'text' : 'password';
+      btn.textContent = f.type === 'password' ? '👁️' : '🙈';
+    }
+
+    /* =============================================
+       PASSWORD STRENGTH
+    ============================================= */
+    function checkStrength(v) {
+      const wrap  = document.getElementById('strengthWrap');
+      const bar   = document.getElementById('strengthBar');
+      const label = document.getElementById('strengthLabel');
+      if (!v) { wrap.classList.remove('show'); return; }
+      wrap.classList.add('show');
+      let score = 0;
+      if (v.length >= 8)           score++;
+      if (/[A-Z]/.test(v))         score++;
+      if (/[0-9]/.test(v))         score++;
+      if (/[^A-Za-z0-9]/.test(v))  score++;
+      const lvls = [
+        {pct:'25%',color:'#ef4444',text:'Weak'},
+        {pct:'50%',color:'#f59e0b',text:'Fair'},
+        {pct:'75%',color:'#3b82f6',text:'Good'},
+        {pct:'100%',color:'#10b981',text:'Strong 🔥'},
+      ];
+      const l = lvls[Math.min(score-1,3)] || lvls[0];
+      bar.style.width = l.pct; bar.style.background = l.color;
+      label.textContent = 'Strength: ' + l.text; label.style.color = l.color;
+    }
+
+    /* =============================================
+       VALIDATION HELPERS
+    ============================================= */
+    function isEmail(v) { return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v); }
+    function showErr(fId, eId, msg) {
+      document.getElementById(fId).classList.add('error');
+      const e = document.getElementById(eId);
+      e.textContent = msg; e.classList.add('show');
+    }
+    function clearErr(fId, eId) {
+      document.getElementById(fId).classList.remove('error');
+      document.getElementById(eId).classList.remove('show');
+    }
+
+    /* =============================================
+       LOGIN HANDLER
+    ============================================= */
+    function handleLogin() {
+      const email = document.getElementById('loginEmail').value.trim();
+      const pass  = document.getElementById('loginPassword').value;
+      clearErr('loginEmail','loginEmailErr');
+      clearErr('loginPassword','loginPasswordErr');
+      let ok = true;
+      if (!isEmail(email)) { showErr('loginEmail','loginEmailErr','Please enter a valid email.'); ok=false; }
+      if (!pass)           { showErr('loginPassword','loginPasswordErr','Password cannot be empty.'); ok=false; }
+      if (!ok) return;
+      if (document.getElementById('rememberMe').checked)
+        localStorage.setItem('rememberedEmail', email);
+      else localStorage.removeItem('rememberedEmail');
+      const name = capitalize(email.split('@')[0]);
+      simulateAuth('loginBtn', () => launchDashboard(name));
+    }
+
+    /* =============================================
+       SIGNUP HANDLER
+    ============================================= */
+    function handleSignup() {
+      const name    = document.getElementById('signupName').value.trim();
+      const email   = document.getElementById('signupEmail').value.trim();
+      const pass    = document.getElementById('signupPassword').value;
+      const confirm = document.getElementById('signupConfirm').value;
+      ['signupName','signupEmail','signupPassword','signupConfirm'].forEach(id => clearErr(id, id+'Err'));
+      let ok = true;
+      if (name.length < 2)  { showErr('signupName','signupNameErr','Name must be at least 2 characters.'); ok=false; }
+      if (!isEmail(email))  { showErr('signupEmail','signupEmailErr','Please enter a valid email.'); ok=false; }
+      if (pass.length < 8)  { showErr('signupPassword','signupPasswordErr','Password must be at least 8 characters.'); ok=false; }
+      if (pass !== confirm)  { showErr('signupConfirm','signupConfirmErr','Passwords do not match.'); ok=false; }
+      if (!ok) return;
+      simulateAuth('signupBtn', () => launchDashboard(capitalize(name)));
+    }
+
+    /* =============================================
+       SOCIAL LOGIN
+    ============================================= */
+    function socialLogin(provider) {
+      showToast(`🔗 Connecting to ${provider}...`);
+      setTimeout(() => launchDashboard('Traveler'), 1200);
+    }
+
+    /* =============================================
+       FORGOT PASSWORD
+    ============================================= */
+    function handleForgot(e) {
+      e.preventDefault();
+      showToast('📧 Reset link sent to your email!');
+    }
+
+    /* =============================================
+       SIMULATE ASYNC AUTH REQUEST
+    ============================================= */
+    function simulateAuth(btnId, callback) {
+      const btn = document.getElementById(btnId);
+      btn.classList.add('loading'); btn.disabled = true;
+      setTimeout(() => { btn.classList.remove('loading'); btn.disabled = false; callback(); }, 1600);
+    }
+
+    /* =============================================
+       LAUNCH DASHBOARD (after login)
+    ============================================= */
+    function launchDashboard(name) {
+      currentUser = name;
+      document.getElementById('successSub').textContent = `Welcome aboard, ${name}!`;
+      document.getElementById('successOverlay').classList.add('show');
+      setTimeout(() => { document.getElementById('redirectFill').style.width = '100%'; }, 200);
+      setTimeout(() => {
+        document.getElementById('successOverlay').classList.remove('show');
+        document.getElementById('redirectFill').style.width = '0%';
+        document.getElementById('userNameBadge').textContent = name;
+        showPage('dashPage');
+        renderHistory();
+      }, 3200);
+    }
+
+    /* =============================================
+       LOGOUT
+    ============================================= */
+    function handleLogout() {
+      currentUser = null;
+      lastResults = null;
+      document.getElementById('resultsSection').classList.remove('visible');
+      document.getElementById('historySection').style.display = 'none';
+      showPage('loginPage');
+      showToast('👋 Signed out successfully!');
+    }
+
+    /* =============================================
+       THEME TOGGLE
+    ============================================= */
+    let isDark = localStorage.getItem('theme') !== 'light';
+    function applyTheme() {
+      document.documentElement.setAttribute('data-theme', isDark ? 'dark' : 'light');
+      document.getElementById('themeToggle').textContent = isDark ? '🌙' : '☀️';
+    }
+    applyTheme();
+    document.getElementById('themeToggle').addEventListener('click', () => {
+      isDark = !isDark;
+      localStorage.setItem('theme', isDark ? 'dark' : 'light');
+      applyTheme();
+    });
+
+    /* =============================================
+       ROUTE BANNER LIVE UPDATE
+    ============================================= */
+    document.getElementById('sourceCity').addEventListener('input', updateRoute);
+    document.getElementById('destCity').addEventListener('input', updateRoute);
+    function updateRoute() {
+      const src = document.getElementById('sourceCity').value.trim();
+      const dst = document.getElementById('destCity').value.trim();
+      const show = el => document.getElementById(el).classList.remove('hidden');
+      const hide = el => document.getElementById(el).classList.add('hidden');
+      if (src || dst) {
+        hide('routeEmpty');
+        document.getElementById('routeSource').textContent = src || '?';
+        document.getElementById('routeDest').textContent   = dst || '?';
+        show('routeSource'); show('routeArrow'); show('routeDot'); show('routeDest');
+      } else {
+        show('routeEmpty');
+        hide('routeSource'); hide('routeArrow'); hide('routeDot'); hide('routeDest');
+      }
+    }
+
+    /* =============================================
+       TRANSPORT SELECTION
+    ============================================= */
+    document.getElementById('transportGrid').addEventListener('click', e => {
+      const btn = e.target.closest('.transport-btn');
+      if (!btn) return;
+      document.querySelectorAll('.transport-btn').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-pressed','false'); });
+      btn.classList.add('active'); btn.setAttribute('aria-pressed','true');
+      selectedMileage = parseFloat(btn.dataset.mileage);
+    });
+
+    /* =============================================
+       ESTIMATE HANDLER
+    ============================================= */
+    function handleEstimate() {
+      const src   = document.getElementById('sourceCity').value.trim();
+      const dst   = document.getElementById('destCity').value.trim();
+      const dist  = parseFloat(document.getElementById('distance').value);
+      const fuel  = parseFloat(document.getElementById('fuelPrice').value);
+      const food  = parseFloat(document.getElementById('foodCost').value);
+      const days  = parseInt(document.getElementById('travelDays').value);
+      const hotel = parseFloat(document.getElementById('hotelCost').value);
+
+      if (!src || !dst)       { showToast('⚠️ Enter source and destination!'); return; }
+      if (!dist || dist <= 0) { showToast('⚠️ Enter a valid distance!'); return; }
+      if (!fuel || fuel <= 0) { showToast('⚠️ Enter fuel price!'); return; }
+      if (!days || days <= 0) { showToast('⚠️ Enter travel days!'); return; }
+
+      // Core calculations
+      const fuelCost   = (dist / selectedMileage) * fuel;
+      const foodTotal  = food * days;
+      const hotelTotal = (hotel || 0) * days;
+      const total      = fuelCost + foodTotal + hotelTotal;
+
+      lastResults = { src, dst, dist, fuel, food, days, hotel, fuelCost, foodTotal, hotelTotal, total };
+
+      runProgressBar(() => displayResults(fuelCost, foodTotal, hotelTotal, total));
+    }
+
+    /* =============================================
+       PROGRESS BAR ANIMATION
+    ============================================= */
+    function runProgressBar(callback) {
+      const wrap = document.getElementById('progressWrap');
+      const bar  = document.getElementById('progressBar');
+      const btn  = document.getElementById('estimateBtn');
+      btn.disabled = true; wrap.classList.add('visible'); bar.style.width = '0%';
+      const steps = [20,45,70,90,100]; let i = 0;
+      const iv = setInterval(() => {
+        if (i < steps.length) { bar.style.width = steps[i++] + '%'; }
+        else {
+          clearInterval(iv);
+          setTimeout(() => { wrap.classList.remove('visible'); btn.disabled = false; callback(); }, 300);
+        }
+      }, 180);
+    }
+
+    /* =============================================
+       DISPLAY RESULTS
+    ============================================= */
+    function displayResults(fuelCost, foodTotal, hotelTotal, total) {
+      document.getElementById('fuelResult').textContent  = '₹' + fmt(fuelCost);
+      document.getElementById('foodResult').textContent  = '₹' + fmt(foodTotal);
+      document.getElementById('hotelResult').textContent = '₹' + fmt(hotelTotal);
+      document.getElementById('totalResult').textContent = '₹' + fmt(total);
+      const sec = document.getElementById('resultsSection');
+      sec.classList.add('visible');
+      setTimeout(() => sec.scrollIntoView({ behavior:'smooth', block:'start' }), 100);
+      setAiSuggestion(total);
+      drawPieChart(fuelCost, foodTotal, hotelTotal);
+    }
+
+    /* =============================================
+       AI SUGGESTION
+    ============================================= */
+    function setAiSuggestion(total) {
+      const box   = document.getElementById('aiSuggestion');
+      const icon  = document.getElementById('aiIcon');
+      const badge = document.getElementById('aiBadge');
+      const text  = document.getElementById('aiText');
+      const days  = parseInt(document.getElementById('travelDays').value) || 1;
+      const pd    = total / days;
+      box.classList.remove('budget','moderate','luxury');
+      if (pd < 1000) {
+        box.classList.add('budget'); icon.textContent = '🎒'; badge.textContent = 'Budget Trip';
+        text.textContent = `Great news — your trip costs about ₹${fmt(pd)} per day. A budget-friendly adventure! Pack light, use local transport, and explore street food for an authentic experience.`;
+      } else if (pd < 3000) {
+        box.classList.add('moderate'); icon.textContent = '🧳'; badge.textContent = 'Moderate Trip';
+        text.textContent = `Solid plan! Around ₹${fmt(pd)} per day — a comfortable mid-range trip. You'll enjoy decent hotels, restaurant meals, and local experiences without breaking the bank.`;
+      } else {
+        box.classList.add('luxury'); icon.textContent = '✈️'; badge.textContent = 'Luxury Trip';
+        text.textContent = `Premium experience at ₹${fmt(pd)} per day — full luxury mode! Expect top-tier hotels, fine dining, and first-class travel. Pre-book everything for best rates.`;
+      }
+    }
+
+    /* =============================================
+       PIE CHART (Canvas API)
+    ============================================= */
+    function drawPieChart(fuel, food, hotel) {
+      const canvas = document.getElementById('pieChart');
+      const ctx    = canvas.getContext('2d');
+      const total  = fuel + food + hotel;
+      if (total === 0) return;
+      const slices = [
+        {label:'Fuel',  value:fuel,  color:'#22d3ee'},
+        {label:'Food',  value:food,  color:'#10b981'},
+        {label:'Hotel', value:hotel, color:'#a855f7'},
+      ].filter(s => s.value > 0).map(s => ({...s, pct: Math.round(s.value/total*100)}));
+
+      const cx = 70, cy = 70, r = 60, gap = 0.04;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      let angle = -Math.PI / 2;
+      slices.forEach(s => {
+        const sweep = (s.value / total) * Math.PI * 2 - gap;
+        ctx.beginPath(); ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, r, angle, angle + sweep); ctx.closePath();
+        ctx.fillStyle = s.color; ctx.shadowColor = s.color; ctx.shadowBlur = 12;
+        ctx.fill(); ctx.shadowBlur = 0; angle += sweep + gap;
+      });
+      // Donut hole
+      ctx.beginPath(); ctx.arc(cx, cy, r * 0.52, 0, Math.PI * 2);
+      ctx.fillStyle = isDark ? '#030712' : '#f0f9ff'; ctx.fill();
+      // Center text
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.font = 'bold 10px Orbitron,sans-serif'; ctx.fillStyle = '#94a3b8';
+      ctx.fillText('TOTAL', cx, cy - 7);
+      ctx.font = 'bold 11px Orbitron,sans-serif'; ctx.fillStyle = '#22d3ee';
+      ctx.fillText('₹' + abbr(total), cx, cy + 8);
+
+      document.getElementById('chartLegend').innerHTML = slices.map(s => `
+        <div class="legend-item">
+          <div class="legend-dot" style="background:${s.color};box-shadow:0 0 6px ${s.color}"></div>
+          <div><div class="legend-name">${s.label}</div><div class="legend-pct" style="color:${s.color}">${s.pct}%</div></div>
+        </div>`).join('');
+    }
+
+    /* =============================================
+       SAVE TRIP
+    ============================================= */
+    function saveTrip() {
+      if (!lastResults) { showToast('⚠️ Nothing to save!'); return; }
+      const entry = {
+        id: Date.now(),
+        src: lastResults.src, dst: lastResults.dst,
+        total: Math.round(lastResults.total), days: lastResults.days,
+        mode: document.querySelector('.transport-btn.active').dataset.mode,
+        date: new Date().toLocaleDateString('en-IN', {day:'2-digit',month:'short',year:'numeric'})
+      };
+      tripHistory.unshift(entry);
+      localStorage.setItem('tripHistory', JSON.stringify(tripHistory));
+      renderHistory();
+      showToast('✓ Trip saved to history!');
+    }
+
+    /* =============================================
+       HISTORY PANEL
+    ============================================= */
+    document.getElementById('historyToggle').addEventListener('click', () => {
+      const sec = document.getElementById('historySection');
+      const visible = sec.style.display !== 'none';
+      sec.style.display = visible ? 'none' : 'block';
+      if (!visible) { renderHistory(); sec.scrollIntoView({behavior:'smooth'}); }
+    });
+
+    function renderHistory() {
+      const list    = document.getElementById('historyList');
+      const clearBtn= document.getElementById('clearHistoryBtn');
+      if (tripHistory.length === 0) {
+        list.innerHTML = '<div class="history-empty">No saved trips yet. Plan a trip and save it!</div>';
+        clearBtn.classList.add('hidden'); return;
+      }
+      clearBtn.classList.remove('hidden');
+      const icons = {car:'🚗',bike:'🏍️',bus:'🚌'};
+      list.innerHTML = tripHistory.map(t => `
+        <div class="history-item">
+          <div>
+            <div class="history-route">${icons[t.mode]||'🚗'} ${t.src} → ${t.dst}</div>
+            <div class="history-meta">${t.days} days · ${t.date}</div>
+          </div>
+          <div class="history-cost">₹${t.total.toLocaleString('en-IN')}</div>
+        </div>`).join('');
+    }
+
+    function clearHistory() {
+      tripHistory = []; localStorage.removeItem('tripHistory');
+      renderHistory(); showToast('🗑 History cleared!');
+    }
+
+    /* =============================================
+       TOAST
+    ============================================= */
+    let toastTimer;
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    /* =============================================
+       UTILS
+    ============================================= */
+    function fmt(n)  { return Math.round(n).toLocaleString('en-IN'); }
+    function abbr(n) { if(n>=100000) return (n/100000).toFixed(1)+'L'; if(n>=1000) return (n/1000).toFixed(1)+'K'; return Math.round(n); }
+    function capitalize(s) { return s.charAt(0).toUpperCase() + s.slice(1).toLowerCase(); }
+
+    /* =============================================
+       INIT
+    ============================================= */
+    window.addEventListener('DOMContentLoaded', () => {
+      const saved = localStorage.getItem('rememberedEmail');
+      if (saved) { document.getElementById('loginEmail').value = saved; document.getElementById('rememberMe').checked = true; }
+    });
+  </script>
+</body>
+</html>
